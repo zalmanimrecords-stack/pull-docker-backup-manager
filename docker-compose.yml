@@ -1,0 +1,39 @@
+services:
+  backup-manager:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: pull-docker-backup-manager
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "${APP_PORT:-8877}:${APP_PORT:-8877}"
+    environment:
+      APP_PORT: "${APP_PORT:-8877}"
+      APP_DATA_DIR: ${APP_DATA_DIR:-/app/data}
+      APP_CONFIG_DIR: ${APP_CONFIG_DIR:-/app/config}
+      APP_SSH_KEY_DIR: ${APP_SSH_KEY_DIR:-/run/keys}
+      APP_RESTORE_DIR: ${APP_RESTORE_DIR:-/app/data/restores}
+      APP_DEFAULT_TIMEZONE: ${APP_DEFAULT_TIMEZONE:-UTC}
+      APP_TITLE: ${APP_TITLE:-Pull Docker Backup Manager}
+      APP_TAGLINE: ${APP_TAGLINE:-Backup control center for remote Docker environments}
+      DEFAULT_JOB_ENABLED: ${DEFAULT_JOB_ENABLED:-false}
+      DEFAULT_JOB_ID: ${DEFAULT_JOB_ID:-sample-pull-backup-job}
+      DEFAULT_JOB_NAME: ${DEFAULT_JOB_NAME:-Sample Remote Docker Backup}
+      DEFAULT_JOB_DESCRIPTION: ${DEFAULT_JOB_DESCRIPTION:-Example pull-backup job for a remote Docker host. Update the connection details and commands for your own environment.}
+      DEFAULT_JOB_SCHEDULE_CRON: ${DEFAULT_JOB_SCHEDULE_CRON:-0 3 * * *}
+      DEFAULT_JOB_HOST: ${DEFAULT_JOB_HOST:-vps.example.com}
+      DEFAULT_JOB_PORT: ${DEFAULT_JOB_PORT:-22}
+      DEFAULT_JOB_USERNAME: ${DEFAULT_JOB_USERNAME:-backup}
+      DEFAULT_JOB_SSH_KEY_PATH: ${DEFAULT_JOB_SSH_KEY_PATH:-id_backup}
+      DEFAULT_JOB_WORKSPACE_NAME: ${DEFAULT_JOB_WORKSPACE_NAME:-remote-vps}
+      DEFAULT_JOB_PREPARE_COMMAND: ${DEFAULT_JOB_PREPARE_COMMAND:-bash /usr/local/bin/prepare_backup.sh}
+      DEFAULT_JOB_REMOTE_ARTIFACT_PATH: ${DEFAULT_JOB_REMOTE_ARTIFACT_PATH:-/tmp/pull-docker-backup-manager/latest-backup.tar.gz}
+      DEFAULT_JOB_CLEANUP_COMMAND: ${DEFAULT_JOB_CLEANUP_COMMAND:-rm -rf /tmp/pull-docker-backup-manager}
+      DEFAULT_JOB_LOCAL_SUBDIR: ${DEFAULT_JOB_LOCAL_SUBDIR:-remote-vps}
+      DEFAULT_JOB_RETENTION_KEEP: ${DEFAULT_JOB_RETENTION_KEEP:-14}
+    volumes:
+      - ./data:/app/data
+      - ./config:/app/config
+      - ${APP_SSH_KEY_MOUNT:-./keys}:/run/keys:ro

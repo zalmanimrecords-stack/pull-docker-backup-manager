@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ app_title }}</title>
+    <link rel="stylesheet" href="/static/style.css">
+  </head>
+  <body>
+    <main class="layout">
+      <section class="hero-shell">
+        <div class="hero-copy card card-hero">
+          <p class="eyebrow">{{ app_title }}</p>
+          <h1>{{ app_tagline }}</h1>
+          <p class="lede">Pull archives from a remote server, track every run, inspect logs quickly, and prepare restores from one web workspace running on your backup host.</p>
+          <div class="hero-actions">
+            {% if selected_job %}
+            <form method="post" action="/jobs/{{ selected_job.id }}/run">
+              <button type="submit">Run Selected Job</button>
+            </form>
+            {% endif %}
+            {% if selected_run %}
+            <a class="button secondary" href="#run-details">Jump To Latest Run</a>
+            {% endif %}
+          </div>
+        </div>
+        <div class="hero-stats">
+          <article class="metric card">
+            <span class="metric-label">Enabled jobs</span>
+            <strong>{{ stats.enabled_jobs }}</strong>
+            <small>{{ stats.job_count }} total configured</small>
+          </article>
+          <article class="metric card">
+            <span class="metric-label">Completed runs</span>
+            <strong>{{ stats.completed_runs }}</strong>
+            <small>{{ stats.failed_runs }} failed runs in recent history</small>
+          </article>
+          <article class="metric card">
+            <span class="metric-label">Protected locally</span>
+            <strong>{{ stats.protected_bytes }}</strong>
+            <small>Across completed artifacts</small>
+          </article>
+          <article class="metric card">
+            <span class="metric-label">Last success</span>
+            <strong>{{ stats.last_success_at }}</strong>
+            <small>Timezone: {{ timezone }}</small>
+          </article>
+        </div>
+      </section>
+
+      <section class="workspace-grid">
+        <div class="stack-column">
+          <section class="card panel">
+            <div class="panel-head">
+              <div>
+                <p class="section-label">Backup Jobs</p>
+                <h2>Configured workflows</h2>
+              </div>
+              <span class="pill">{{ jobs|length }} jobs</span>
+            </div>
+            <div class="job-list">
+              {% for job in jobs %}
+              <article class="job-card {% if selected_job and selected_job.id == job.id %}job-card-active{% endif %}">
+                <a class="job-card-link" href="/jobs/{{ job.id }}">
+                  <div class="job-card-head">
+                    <strong>{{ job.name }}</strong>
+                    <span class="status {{ 'status-ok' if job.enabled else 'status-off' }}">{{ 'Enabled' if job.enabled else 'Disabled' }}</span>
+                  </div>
+                  <p>{{ job.description or 'No description yet.' }}</p>
+                  <dl class="compact-grid">
+                    <div><dt>Host</dt><dd>{{ job.username }}@{{ job.host }}</dd></div>
+                    <div><dt>Schedule</dt><dd><code>{{ job.schedule_cron }}</code></dd></div>
+                    <div><dt>Target</dt><dd><code>{{ job.local_subdir }}</code></dd></div>
+                    <div><dt>Remote</dt><dd><code>{{ job.remote_artifact_path }}</code></dd></div>
+                  </dl>
+                </a>
+                <div class="actions actions-inline">
+                  <form method="post" action="/jobs/{{ job.id }}/run">
+                    <button type="submit">Run now</button>
+                  </form>
+                  <form method="post" action="/jobs/{{ job.id }}/delete" onsubmit="return confirm('Delete this job?');">
+                    <button class="ghost" type="submit">Delete</button>
+                  </form>
+                </div>
+              </article>
+              {% else %}
+              <p class="muted">No jobs yet. Use the editor to create the first backup workflow.</p>
+              {% endfor %}
+            </div>
+          </section>
+
+          <section class="card panel" id="run-details">
+            <div class="panel-head">
+              <div>
+                <p class="section-label">Recent Runs</p>
+                <h2>Execution timeline</h2>
+              </div>
+              <span class="pill">{{ runs|length }} runs loaded</span>
+            </div>
+            <div class="run-list">
+              {% for run in runs %}
+              <a class="run-card {% if selected_run and selected_run.id == run.id %}run-card-active{% endif %}" href="/runs/{{ run.id }}">
+                <div class="run-card-main">
+                  <strong>{{ run.job_name }}</strong>
+                  <p>{{ run.started_at }}</p>
+                  <small>{{ run.finished_at or 'Still running' }}</small>
+                </div>
+                <div class="run-card-meta">
+                  <span class="status status-{{ run.status }}">{{ run.status }}</span>
+                  <small>{{ run.trigger_type }}</small>
+                </div>
+              </a>
+              {% else %}
+              <p class="muted">Runs will appear here after the first execution.</p>
+              {% endfor %}
+            </div>
+          </section>
+        </div>
+
+        <div class="detail-column">
+          <section class="card panel sticky-panel">
+            <div class="panel-head">
+              <div>
+                <p class="section-label">Job Editor</p>
+                <h2>{{ 'Edit selected job' if selected_job else 'Create a new job' }}</h2>
+              </div>
+              {% if selected_job %}
+              <span class="pill">{{ selected_job.name }}</span>
+              {% endif %}
+            </div>
+            <form method="post" action="/jobs" class="job-form">
+              <input type="hidden" name="id" value="{{ selected_job.id if selected_job else '' }}">
+              <div class="field-grid">
+                <label>Name<input name="name" value="{{ selected_job.name if selected_job else job_defaults.name }}" placeholder="{{ job_defaults.name }}" required></label>
+                <label>Workspace name<input name="workspace_name" value="{{ selected_job.workspace_name if selected_job else job_defaults.workspace_name }}" placeholder="{{ job_defaults.workspace_name }}"></label>
+              </div>
+              <label>Description<textarea name="description" rows="2" placeholder="{{ job_defaults.description }}">{{ selected_job.description if selected_job else job_defaults.description }}</textarea></label>
+              <label class="checkbox"><input type="checkbox" name="enabled" {% if selected_job %}{% if selected_job.enabled %}checked{% endif %}{% else %}{% if job_defaults.enabled %}checked{% endif %}{% endif %}> Enabled</label>
+              <div class="field-grid field-grid-3">
+                <label>Cron schedule<input name="schedule_cron" value="{{ selected_job.schedule_cron if selected_job else job_defaults.schedule_cron }}" required></label>
+                <label>Host<input name="host" value="{{ selected_job.host if selected_job else job_defaults.host }}" placeholder="{{ job_defaults.host }}" required></label>
+                <label>Port<input name="port" type="number" value="{{ selected_job.port if selected_job else job_defaults.port }}" required></label>
+              </div>
+              <div class="field-grid field-grid-3">
+                <label>Username<input name="username" value="{{ selected_job.username if selected_job else job_defaults.username }}" placeholder="{{ job_defaults.username }}" required></label>
+                <label>SSH key path<input name="ssh_key_path" value="{{ selected_job.ssh_key_path if selected_job else job_defaults.ssh_key_path }}" placeholder="{{ job_defaults.ssh_key_path }}"></label>
+                <label>Retention keep<input name="retention_keep" type="number" min="1" value="{{ selected_job.retention_keep if selected_job else job_defaults.retention_keep }}" required></label>
+              </div>
+              <label>Prepare command<textarea name="prepare_command" rows="4" required>{{ selected_job.prepare_command if selected_job else job_defaults.prepare_command }}</textarea></label>
+              <label>Remote artifact path<input name="remote_artifact_path" value="{{ selected_job.remote_artifact_path if selected_job else job_defaults.remote_artifact_path }}" placeholder="{{ job_defaults.remote_artifact_path }}" required></label>
+              <label>Cleanup command<textarea name="cleanup_command" rows="3">{{ selected_job.cleanup_command if selected_job else job_defaults.cleanup_command }}</textarea></label>
+              <label>Local subdirectory<input name="local_subdir" value="{{ selected_job.local_subdir if selected_job else job_defaults.local_subdir }}" placeholder="{{ job_defaults.local_subdir }}" required></label>
+              <div class="actions actions-stretch">
+                <button type="submit">{{ 'Save changes' if selected_job else 'Create job' }}</button>
+                <a class="button secondary" href="/">Reset form</a>
+              </div>
+            </form>
+          </section>
+
+          <section class="card panel">
+            <div class="panel-head">
+              <div>
+                <p class="section-label">Run Inspector</p>
+                <h2>{{ selected_run.job_name if selected_run else 'Select a run' }}</h2>
+              </div>
+              {% if selected_run %}
+              <span class="status status-{{ selected_run.status }}">{{ selected_run.status }}</span>
+              {% endif %}
+            </div>
+            {% if selected_run %}
+            <dl class="detail-grid">
+              <div><dt>Started</dt><dd>{{ selected_run.started_at }}</dd></div>
+              <div><dt>Finished</dt><dd>{{ selected_run.finished_at or '-' }}</dd></div>
+              <div><dt>Trigger</dt><dd>{{ selected_run.trigger_type }}</dd></div>
+              <div><dt>Remote file</dt><dd><code>{{ selected_run.remote_artifact_path or '-' }}</code></dd></div>
+              <div><dt>Local artifact</dt><dd><code>{{ selected_run.local_artifact_path or '-' }}</code></dd></div>
+              <div><dt>Restore dir</dt><dd><code>{{ selected_run.restore_directory or '-' }}</code></dd></div>
+              <div><dt>SHA256</dt><dd><code>{{ selected_run.artifact_sha256 or '-' }}</code></dd></div>
+              <div><dt>Error</dt><dd>{{ selected_run.error_message or '-' }}</dd></div>
+            </dl>
+            <div class="actions actions-stretch">
+              <form method="post" action="/runs/{{ selected_run.id }}/restore">
+                <button type="submit" {% if not selected_run.local_artifact_path %}disabled{% endif %}>Extract restore locally</button>
+              </form>
+              {% if selected_job %}
+              <form method="post" action="/jobs/{{ selected_job.id }}/run">
+                <button class="secondary-button" type="submit">Run selected job again</button>
+              </form>
+              {% endif %}
+            </div>
+            <h3>Logs</h3>
+            <pre class="logs">{% for line in selected_logs %}[{{ line.created_at }}] {{ line.level|upper }} {{ line.message }}
+{% else %}No logs for this run yet.
+{% endfor %}</pre>
+            {% else %}
+            <p class="muted">Select a run from the timeline to inspect output, metadata, and restore state.</p>
+            {% endif %}
+          </section>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
