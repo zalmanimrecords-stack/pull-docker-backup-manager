@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Form, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -83,6 +83,8 @@ def _build_dashboard_context(
     protected_bytes = sum(run.get("artifact_size_bytes") or 0 for run in completed_runs)
     latest_success = completed_runs[0] if completed_runs else None
 
+    status = backup_service.get_status() if backup_service else {"active_runs": [], "next_runs": {}}
+
     return {
         "request": request,
         "jobs": jobs,
@@ -94,6 +96,8 @@ def _build_dashboard_context(
         "app_title": settings.app_title,
         "app_tagline": settings.app_tagline,
         "timezone": settings.timezone.key,
+        "active_runs": status["active_runs"],
+        "next_runs": status["next_runs"],
         "stats": {
             "job_count": len(jobs),
             "enabled_jobs": sum(1 for job in jobs if job["enabled"]),
@@ -189,6 +193,20 @@ def delete_job(job_id: str):
 def restore_run(run_id: str):
     require_service().restore_run(run_id)
     return RedirectResponse(f"/runs/{run_id}", status_code=303)
+
+
+@app.get("/api/status")
+def api_status():
+    service = require_service()
+    status = service.get_status()
+    return JSONResponse(
+        content={
+            "active_runs": [
+                {k: v for k, v in run.items()} for run in status["active_runs"]
+            ],
+            "next_runs": status["next_runs"],
+        }
+    )
 
 
 @app.get("/health")

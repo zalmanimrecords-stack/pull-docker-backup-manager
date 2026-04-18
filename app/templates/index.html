@@ -8,6 +8,19 @@
   </head>
   <body>
     <main class="layout">
+      {% if active_runs %}
+      <div class="active-banner" id="active-banner">
+        <span class="pulse-dot"></span>
+        <span>
+          {{ active_runs|length }} job{{ 's' if active_runs|length > 1 else '' }} running now:
+          {% for run in active_runs %}
+            <a href="/runs/{{ run.id }}">{{ run.job_name }}</a>{% if not loop.last %}, {% endif %}
+          {% endfor %}
+          &mdash; הדף יתרענן אוטומטית
+        </span>
+      </div>
+      {% endif %}
+
       <section class="hero-shell">
         <div class="hero-copy card card-hero">
           <p class="eyebrow">{{ app_title }}</p>
@@ -73,6 +86,11 @@
                     <div><dt>Target</dt><dd><code>{{ job.local_subdir }}</code></dd></div>
                     <div><dt>Remote</dt><dd><code>{{ job.remote_artifact_path }}</code></dd></div>
                   </dl>
+                  {% if job.enabled and next_runs.get(job.id) %}
+                  <p class="next-run-badge">ריצה הבאה: {{ next_runs[job.id] }}</p>
+                  {% elif not job.enabled %}
+                  <p class="next-run-badge" style="opacity:0.5">מושבת &mdash; לא מתוזמן</p>
+                  {% endif %}
                 </a>
                 <div class="actions actions-inline">
                   <form method="post" action="/jobs/{{ job.id }}/run">
@@ -199,5 +217,28 @@
         </div>
       </section>
     </main>
+    <script>
+      (function () {
+        var hadActive = {{ 'true' if active_runs else 'false' }};
+
+        function poll() {
+          fetch('/api/status')
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+              var isActive = data.active_runs.length > 0;
+              // רענן אם מצב השתנה (התחילה/הסתיימה ריצה)
+              if (isActive !== hadActive) {
+                location.reload();
+                return;
+              }
+              setTimeout(poll, isActive ? 3000 : 8000);
+            })
+            .catch(function () { setTimeout(poll, 10000); });
+        }
+
+        // תמיד עקוב - אם יש ריצה פעילה כל 3 שניות, אחרת כל 8
+        setTimeout(poll, hadActive ? 3000 : 8000);
+      })();
+    </script>
   </body>
 </html>

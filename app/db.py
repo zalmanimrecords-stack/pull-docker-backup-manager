@@ -207,6 +207,19 @@ class Database:
             ).fetchone()
         return dict(row) if row else None
 
+    def get_active_runs(self) -> list[dict[str, Any]]:
+        with self.connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT runs.*, jobs.name AS job_name
+                FROM runs
+                JOIN jobs ON jobs.id = runs.job_id
+                WHERE runs.status = 'running'
+                ORDER BY runs.started_at DESC
+                """,
+            ).fetchall()
+        return [dict(row) for row in rows]
+
     def list_logs(self, run_id: str) -> list[dict[str, Any]]:
         with self.connect() as connection:
             rows = connection.execute(

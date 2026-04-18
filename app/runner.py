@@ -27,6 +27,14 @@ class BackupService:
     def shutdown(self) -> None:
         self.scheduler.shutdown(wait=False)
 
+    def get_status(self) -> dict:
+        active_runs = self.db.get_active_runs()
+        next_runs: dict[str, str] = {}
+        for job in self.scheduler.get_jobs():
+            if job.next_run_time:
+                next_runs[job.id] = job.next_run_time.isoformat()
+        return {"active_runs": active_runs, "next_runs": next_runs}
+
     def sync_jobs(self) -> None:
         existing_ids = {job.id for job in self.scheduler.get_jobs()}
         db_jobs = self.db.list_jobs()

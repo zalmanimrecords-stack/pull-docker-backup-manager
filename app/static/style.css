@@ -407,6 +407,70 @@ code {
   top: 18px;
 }
 
+/* Active job banner */
+.active-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: linear-gradient(135deg, rgba(15, 118, 110, 0.12), rgba(15, 118, 110, 0.06));
+  border: 1px solid rgba(15, 118, 110, 0.3);
+  border-radius: 20px;
+  padding: 14px 20px;
+  margin-bottom: 20px;
+  font-weight: 600;
+  color: var(--accent-strong);
+}
+
+.active-banner a {
+  color: var(--accent-strong);
+  text-decoration: underline;
+}
+
+.pulse-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex-shrink: 0;
+  animation: pulse 1.4s ease-in-out infinite;
+  box-shadow: 0 0 0 0 rgba(15, 118, 110, 0.6);
+}
+
+@keyframes pulse {
+  0%   { box-shadow: 0 0 0 0 rgba(15, 118, 110, 0.6); }
+  60%  { box-shadow: 0 0 0 8px rgba(15, 118, 110, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(15, 118, 110, 0); }
+}
+
+/* Next run badge on job cards */
+.next-run-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin-top: 6px;
+}
+
+.next-run-badge::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0.6;
+}
+
+.status-running-pulse {
+  animation: pulse-bg 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse-bg {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.6; }
+}
+
 @media (max-width: 1180px) {
   .hero-shell,
   .workspace-grid {
